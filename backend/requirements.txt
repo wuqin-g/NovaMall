@@ -1,0 +1,89 @@
+# -*- coding: utf-8 -*-
+# ============================================================
+# NovaMall 后端依赖
+#
+# ⚠️ 上面那行编码声明不是装饰，删了会在中文 Windows 上直接崩：
+#    pip 的 auto_decode（pip/_internal/utils/encoding.py）读这个文件时，
+#    先查 BOM、再查前两行有没有 coding: 声明，都没有就回退到系统 locale 编码。
+#    中文 Windows 的 locale 是 cp936，拿 GBK 解 UTF-8 的中文注释必然 UnicodeDecodeError。
+#    pip 24.2 不会主动试 UTF-8，所以这行是必需的。
+#
+# 全部版本已于 2026-09 在 Python 3.12 / Windows 上实测：
+# 26 个直接依赖解析出 55 个包（含传递依赖）零冲突，pip check 无告警。
+#
+# 安装（国内必须带镜像，直连 PyPI 会 SSL 超时）：
+#   pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
+# ============================================================
+
+# ---------- Web 框架 ----------
+fastapi==0.141.1
+uvicorn[standard]==0.52.4          # [standard] 带 uvloop/httptools/watchfiles，热重载靠它
+
+# ---------- 数据校验与配置 ----------
+pydantic==2.13.5
+pydantic-settings==2.15.0          # 从 .env / 环境变量读配置
+email-validator==2.3.0             # EmailStr 类型需要它，不装会在启动时直接报错
+
+# ---------- 数据库 ----------
+sqlalchemy[asyncio]==2.0.52        # [asyncio] 会带上 greenlet，异步必需
+aiomysql==0.3.2                    # MySQL 异步驱动（详见下方说明）
+alembic==1.20.0                    # 数据库迁移，不要用 create_all 建表
+greenlet==3.5.5                    # SQLAlchemy 异步的内部依赖，显式锁定版本
+cryptography==50.0.1               # MySQL 8 默认 caching_sha2_password 认证需要它做 RSA 交换
+PyMySQL==1.2.0                     # aiomysql 的底层依赖，锁定避免漂移
+
+# ---------- 缓存 / 队列 ----------
+# ⚠️ 版本被 arq 反向锁定在 <6，这是刻意的取舍，不是写错了。
+#    arq 0.28.0 的依赖约束是 redis[hiredis]<6,>=4.2.0，所以 pip 会解析到 5.3.1。
+#    本项目用到的命令（SET NX EX / HSET / ZADD / INCR / EVAL / pipeline）
+#    在 redis-py 5.x 和 8.x 上语法完全一致，功能上零损失。
+#    若将来要升到 redis-py 8.x，需要一并把 arq 换成 taskiq（见 docs/06-技术专题/04）。
+redis==5.3.1
+
+# ---------- 认证 ----------
+pyjwt==2.14.0                      # JWT 签发与校验
+bcrypt==5.0.0                      # 密码哈希
+# 刻意不用 passlib：
+#   1) passlib 最后一次发布在 2020 年，已停止维护
+#   2) passlib 会读取 bcrypt.__about__.__version__，而 bcrypt 4.1+ 删掉了这个属性，
+#      两者组合会抛 AttributeError，属于经典踩坑点
+#   3) 直接用 bcrypt 只有三个函数：hashpw / gensalt / checkpw
+
+# ---------- 异步任务 ----------
+arq==0.28.0                        # 基于 asyncio + Redis 的任务队列，内置 cron
+hiredis==3.4.1                     # Redis C 协议解析器，arq 会带出来，锁定版本
+
+# ---------- 文件上传与图片 ----------
+python-multipart==0.0.32           # FastAPI 接收 multipart/form-data 必需
+aiofiles==25.1.0                   # 异步写文件
+pillow==12.3.0                     # 头像/商品图缩放与格式转换
+
+# ---------- 日志 ----------
+loguru==0.7.3                      # 比标准 logging 好用得多，结构化日志 + 颜色
+
+# ---------- 时区数据 ----------
+# ⚠️ Windows 上这个包是【必需】的，不是可选项。
+#    Python 3.9+ 的 zoneinfo 从系统读 IANA 时区库，而 Windows 不自带，
+#    CPython 也没有内置回退，于是 zoneinfo.ZoneInfo("UTC") 直接抛
+#    ZoneInfoNotFoundError: No time zone found with key UTC。
+#
+#    本项目哪里会用到：alembic.ini 里的 `timezone = UTC`（配合 file_template
+#    给迁移文件名加时间戳前缀）。alembic/script/base.py 的
+#    _generate_create_date() 会去 ZoneInfo("UTC")，所以不装这个包，
+#    `alembic revision --autogenerate` 会把 5 张表全检出来、打印一堆
+#    "Detected added table"，然后在最后写文件那一步失败：
+#        ERROR [alembic.util.messaging] Can't locate timezone: UTC
+#        FAILED: Can't locate timezone: UTC
+#    坑在于前面全是 INFO，看起来像成功了，实际一个文件都没生成。
+#
+#    Debian slim 之类的镜像里同样可能缺系统 tzdata，所以显式装 PyPI 这个包最稳。
+tzdata==2026.4
+
+# ---------- 开发与测试 ----------
+# 生产镜像可以用 pip install -r requirements.txt 后再卸掉这几个，
+# 练习项目就不折腾多阶段构建了
+pytest==9.1.1
+pytest-asyncio==1.4.0              # ⚠️ 1.x 的配置项与 0.x 不同，见 docs/09-FAQ
+pytest-cov==7.1.0
+httpx==0.28.1                      # 测试里用 AsyncClient 打接口
+ruff==0.16.7                       # 代码检查 + 格式化（替代 black + isort + flake8）

@@ -1,0 +1,74 @@
+# ---------- 环境变量（含密钥，绝不入库） ----------
+.env
+.env.local
+.env.*.local
+backend/.env
+frontend/.env.local
+frontend/.env.*.local
+
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+.venv/
+venv/
+env/
+ENV/
+
+# pytest / coverage
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+.tox/
+
+# mypy / ruff
+.mypy_cache/
+.dmypy.json
+.ruff_cache/
+
+# ---------- Node / Vue ----------
+node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/stats.html
+*.tsbuildinfo
+.eslintcache
+
+# ---------- 上传文件与运行时产物 ----------
+uploads/
+backend/uploads/
+logs/
+*.log
+
+# ---------- 编辑器 / 系统 ----------
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json.example
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---------- Docker 数据卷（如果用本地目录挂载） ----------
+docker/mysql-data/
+docker/redis-data/
+
+# ---------- 临时脚本产物 ----------
+/tmp/
+report.json
+full.json
+
+# ---------- 本地文档与测试 ----------
+/docs/
+/backend/tests/
+/backend/README.md
